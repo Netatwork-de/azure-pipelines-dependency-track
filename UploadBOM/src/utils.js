@@ -5,7 +5,9 @@ class Utils {
     
     static getErrorMessage(err){
         if (err.response) {
-            return `${err.response.status} - ${err.response.statusText}`;
+            const { status, statusText, data } = err.response;
+            const body = data ? (typeof data === 'string' ? data : JSON.stringify(data, null, 2)) : '';
+            return `${status} - ${statusText}${body ? '\n' + body : ''}`;
         }
         
         if (err.error) {

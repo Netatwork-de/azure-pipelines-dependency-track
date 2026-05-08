@@ -1,18 +1,18 @@
 {
-  "id": "151C89E2-4C73-4D0F-B81B-BBBD418542BA",
-  "name": "upload-bom-dtrack",
-  "friendlyName": "Upload BOM to Dependency Track",
-  "description": "Upload a BOM file to Dependency Track platform.",
+  "id": "fced3b6e-e74a-4a6e-bf7f-453cfb978baa",
+  "name": "upload-bom-dtrack-naw",
+  "friendlyName": "Upload BOM to Dependency Track (NAW)",
+  "description": "Upload a BOM file to Dependency Track platform. Supports creating several project levels.",
   "instanceNameFormat": "Upload BOM to $(dtrackURI)",
-  "author": "Edouard Shaar",
+  "author": "Edouard Shaar / Henning Krause",
   "category": "Build",
   "visibility": [
     "Build"
   ],
   "version": {
-    "Major": 0,
+    "Major": 1,
     "Minor": 0,
-    "Patch": 0
+    "Patch": 4
   },
   "minimumAgentVersion": "2.0.0",
   "groups": [
@@ -125,7 +125,7 @@
       "type": "string",
       "required": false,
       "groupName": "baseSettings",
-      "helpMarkDown": "The name of the parent project in Dependency Track. Only works if Auto Create Project is set to TRUE."
+      "helpMarkDown": "The name of the parent project in Dependency Track. Supports path-like input (e.g. parent/child/sub) to create a hierarchy of parent projects. Intermediate projects are created without a version. Only works if Auto Create Project is set to TRUE."
     },
     {
       "name": "dtrackParentProjVersion",
@@ -316,7 +316,11 @@
     "NoProjectChanges": "Project settings don't need to be updated.",
     "CurrentProjectSettings": "Current project settings.",
     "NewProjectSettings": "Update succeeded. New project settings.",
-    "projectSettings": "Id: %s\nName: %s\nVersion: %s\nDescription: %s\nClassifier: %s\nSWID Tag ID: %s\nGroup: %s\nTags: %s\nIs Latest: %s"
+    "projectSettings": "Id: %s\nName: %s\nVersion: %s\nDescription: %s\nClassifier: %s\nSWID Tag ID: %s\nGroup: %s\nTags: %s\nIs Latest: %s",
+    "CreatingParentHierarchy": "Creating parent project hierarchy: %s",
+    "ParentProjectFound": "Parent project '%s' found with UUID: %s",
+    "ParentProjectCreated": "Parent project '%s' created with UUID: %s",
+    "ParentVersionIgnored": "Parent project version is ignored when using path-like parent project name with multiple segments."
   },
   "execution": {
     "Node20_1": {

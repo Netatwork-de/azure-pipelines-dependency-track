@@ -22,11 +22,13 @@ describe('DtrackManager', () => {
     // Create a mock DTrackClient
     mockDtrackClient = {
       getProjectUUID: jest.fn(),
+      getProjectUUIDByName: jest.fn(),
       getProjectInfo: jest.fn(),
       updateProject: jest.fn(),
       uploadBomAsync: jest.fn(),
       uploadBomAndCreateProjectAsync: jest.fn(),
       uploadBomAndCreateChildProjectAsync: jest.fn(),
+      createProjectAsync: jest.fn(),
       pullProcessingStatusAsync: jest.fn(),
       getLastMetricCalculationDate: jest.fn(),
       getProjectMetricsAsync: jest.fn()
@@ -191,6 +193,123 @@ describe('DtrackManager', () => {
 
       // Act & Assert
       await expect(dtrackManager.uploadBomAsync(projectId, bom))
+        .rejects
+        .toThrow('BOMUploadFailed: Upload failed');
+    });
+  });
+
+  describe('getOrCreateProjectHierarchy', () => {
+    it('should return last UUID when all segments exist', async () => {
+      // Arrange
+      mockDtrackClient.getProjectUUIDByName
+        .mockResolvedValueOnce('uuid-parent')
+        .mockResolvedValueOnce('uuid-child')
+        .mockResolvedValueOnce('uuid-sub');
+
+      // Act
+      const result = await dtrackManager.getOrCreateProjectHierarchy(['parent', 'child', 'sub']);
+
+      // Assert
+      expect(result).toBe('uuid-sub');
+      expect(mockDtrackClient.getProjectUUIDByName).toHaveBeenCalledTimes(3);
+      expect(mockDtrackClient.createProjectAsync).not.toHaveBeenCalled();
+    });
+
+    it('should create all projects when none exist', async () => {
+      // Arrange
+      mockDtrackClient.getProjectUUIDByName
+        .mockRejectedValueOnce(new Error('Not found'))
+        .mockRejectedValueOnce(new Error('Not found'))
+        .mockRejectedValueOnce(new Error('Not found'));
+      mockDtrackClient.createProjectAsync
+        .mockResolvedValueOnce('uuid-parent')
+        .mockResolvedValueOnce('uuid-child')
+        .mockResolvedValueOnce('uuid-sub');
+
+      // Act
+      const result = await dtrackManager.getOrCreateProjectHierarchy(['parent', 'child', 'sub']);
+
+      // Assert
+      expect(result).toBe('uuid-sub');
+      expect(mockDtrackClient.createProjectAsync).toHaveBeenCalledTimes(3);
+      expect(mockDtrackClient.createProjectAsync).toHaveBeenNthCalledWith(1, 'parent', undefined, undefined);
+      expect(mockDtrackClient.createProjectAsync).toHaveBeenNthCalledWith(2, 'child', undefined, 'uuid-parent');
+      expect(mockDtrackClient.createProjectAsync).toHaveBeenNthCalledWith(3, 'sub', undefined, 'uuid-child');
+    });
+
+    it('should create only missing projects and chain parent UUIDs', async () => {
+      // Arrange - first segment exists, second and third don't
+      mockDtrackClient.getProjectUUIDByName
+        .mockResolvedValueOnce('uuid-parent')
+        .mockRejectedValueOnce(new Error('Not found'))
+        .mockRejectedValueOnce(new Error('Not found'));
+      mockDtrackClient.createProjectAsync
+        .mockResolvedValueOnce('uuid-child')
+        .mockResolvedValueOnce('uuid-sub');
+
+      // Act
+      const result = await dtrackManager.getOrCreateProjectHierarchy(['parent', 'child', 'sub']);
+
+      // Assert
+      expect(result).toBe('uuid-sub');
+      expect(mockDtrackClient.getProjectUUIDByName).toHaveBeenCalledTimes(3);
+      expect(mockDtrackClient.createProjectAsync).toHaveBeenCalledTimes(2);
+      expect(mockDtrackClient.createProjectAsync).toHaveBeenNthCalledWith(1, 'child', undefined, 'uuid-parent');
+      expect(mockDtrackClient.createProjectAsync).toHaveBeenNthCalledWith(2, 'sub', undefined, 'uuid-child');
+    });
+
+    it('should handle a single segment', async () => {
+      // Arrange
+      mockDtrackClient.getProjectUUIDByName.mockResolvedValueOnce('uuid-single');
+
+      // Act
+      const result = await dtrackManager.getOrCreateProjectHierarchy(['single']);
+
+      // Assert
+      expect(result).toBe('uuid-single');
+      expect(mockDtrackClient.getProjectUUIDByName).toHaveBeenCalledTimes(1);
+      expect(mockDtrackClient.createProjectAsync).not.toHaveBeenCalled();
+    });
+
+    it('should create a single segment if not found', async () => {
+      // Arrange
+      mockDtrackClient.getProjectUUIDByName.mockRejectedValueOnce(new Error('Not found'));
+      mockDtrackClient.createProjectAsync.mockResolvedValueOnce('uuid-created');
+
+      // Act
+      const result = await dtrackManager.getOrCreateProjectHierarchy(['single']);
+
+      // Assert
+      expect(result).toBe('uuid-created');
+      expect(mockDtrackClient.createProjectAsync).toHaveBeenCalledWith('single', undefined, undefined);
+    });
+  });
+
+  describe('uploadBomAndCreateChildProjectByUuidAsync', () => {
+    it('should upload BOM with parent UUID', async () => {
+      // Arrange
+      const name = 'child-project';
+      const version = '1.0.0';
+      const parentUuid = 'uuid-parent';
+      const isLatest = true;
+      const bom = 'BOM content';
+      const expectedToken = 'token123';
+      mockDtrackClient.uploadBomAndCreateChildProjectAsync.mockResolvedValue(expectedToken);
+
+      // Act
+      const result = await dtrackManager.uploadBomAndCreateChildProjectByUuidAsync(name, version, parentUuid, isLatest, bom);
+
+      // Assert
+      expect(result).toBe(expectedToken);
+      expect(mockDtrackClient.uploadBomAndCreateChildProjectAsync).toHaveBeenCalledWith(name, version, parentUuid, isLatest, bom);
+    });
+
+    it('should handle upload error', async () => {
+      // Arrange
+      mockDtrackClient.uploadBomAndCreateChildProjectAsync.mockRejectedValue(new Error('Upload failed'));
+
+      // Act & Assert
+      await expect(dtrackManager.uploadBomAndCreateChildProjectByUuidAsync('name', '1.0', 'uuid', true, 'bom'))
         .rejects
         .toThrow('BOMUploadFailed: Upload failed');
     });

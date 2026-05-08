@@ -44,8 +44,19 @@ const run = async () => {
   
   if (params.isProjectAutoCreated) {
     if (params.parentProjectName) {
-      console.log(localize('BOMUploadAndCreateChildStarting', params.dtrackURI, params.projectName, params.projectVersion, params.parentProjectName, params.parentProjectVersion));
-      token = await dtrackManager.uploadBomAndCreateChildProjectAsync(params.projectName, params.projectVersion, params.parentProjectName, params.parentProjectVersion, params.isLatest, bom);
+      const parentSegments = params.parentProjectName.split('/').filter(s => s.trim() !== '');
+
+      if (parentSegments.length > 1) {
+        if (params.parentProjectVersion) {
+          console.log(localize('ParentVersionIgnored'));
+        }
+        const parentUuid = await dtrackManager.getOrCreateProjectHierarchy(parentSegments);
+        console.log(localize('BOMUploadAndCreateChildStarting', params.dtrackURI, params.projectName, params.projectVersion, params.parentProjectName, ''));
+        token = await dtrackManager.uploadBomAndCreateChildProjectByUuidAsync(params.projectName, params.projectVersion, parentUuid, params.isLatest, bom);
+      } else {
+        console.log(localize('BOMUploadAndCreateChildStarting', params.dtrackURI, params.projectName, params.projectVersion, params.parentProjectName, params.parentProjectVersion));
+        token = await dtrackManager.uploadBomAndCreateChildProjectAsync(params.projectName, params.projectVersion, params.parentProjectName, params.parentProjectVersion, params.isLatest, bom);
+      }
     } 
     else {
       console.log(localize('BOMUploadAndCreateStarting', params.dtrackURI, params.projectName, params.projectVersion));
@@ -118,8 +129,15 @@ if (process.env.NODE_ENV !== 'test') {
       process.exit(0);
     },
     err => {
-      console.error(localize('TaskFailed', err));
-      tl.setResult(tl.TaskResult.Failed, err.message);
+      const axiosError = err.error || err;
+      const response = err.response || axiosError.response;
+      const message = axiosError.message || String(axiosError);
+      console.error(localize('TaskFailed', message));
+      if (response) {
+        console.error(`Response status: ${response.status}`);
+        console.error(`Response data: ${JSON.stringify(response.data, null, 2)}`);
+      }
+      tl.setResult(tl.TaskResult.Failed, message);
       process.exit(1);
     }
   );

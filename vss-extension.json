@@ -1,10 +1,10 @@
 {
   "manifestVersion": 1,
-  "id": "vss-dependency-track-integration",
-  "version": "0.0.0",
-  "name": "Dependency Track",
-  "description": "Tasks that help with the integration between Azure DevOps and Dependency Track.",
-  "publisher": "eshaar-me",
+  "id": "vss-dependency-track-integration-naw",
+  "version": "1.0.5",
+  "name": "Dependency Track Net at Work Edition",
+  "description": "Tasks that help with the integration between Azure DevOps and Dependency Track. It supports multi-level parent/child projects.",
+  "publisher": "NetatWorkGmbH",
   "icons": {
     "default": "images/icon128.png"
   },
@@ -19,8 +19,7 @@
     "OWASP"
   ],
   "galleryFlags": [
-    "Free",
-    "Public"
+    "Free"
   ],
   "categories": [
     "Azure Pipelines"

@@ -14,6 +14,24 @@ class DTrackClient {
       },
       ...(this.caFile ? { httpsAgent: new (require('https').Agent)({ ca: this.caFile }) } : {}),
     });
+
+    // Log all requests and responses
+    this.axiosInstance.interceptors.request.use(config => {
+      console.log(`>> ${config.method.toUpperCase()} ${config.baseURL}${config.url}`);
+      return config;
+    });
+    this.axiosInstance.interceptors.response.use(
+      response => {
+        console.log(`<< ${response.status} ${response.config.method.toUpperCase()} ${response.config.baseURL}${response.config.url}`);
+        return response;
+      },
+      error => {
+        if (error.response) {
+          console.log(`<< ${error.response.status} ${error.config.method.toUpperCase()} ${error.config.baseURL}${error.config.url}`);
+        }
+        return Promise.reject(error);
+      }
+    );
   }
 
   uploadBomAsync(projId, bom) {
@@ -47,12 +65,16 @@ class DTrackClient {
     return this.#postBomAsync(data);
   }
 
-  async createProjectAsync(projectName, projectVersion) {
+  async createProjectAsync(projectName, projectVersion, parentUuid) {
     try {
-      const response = await this.axiosInstance.post('/api/v1/project', {
+      const data = {
         "name": projectName,
         "version": projectVersion
-      });
+      };
+      if (parentUuid) {
+        data.parent = { "uuid": parentUuid };
+      }
+      const response = await this.axiosInstance.post('/api/v1/project', data);
       
       if (response.status === 201) {
         return response.data.uuid;

@@ -135,6 +135,41 @@ class DtrackManager {
     }
   }
 
+  async uploadBomAndCreateChildProjectByUuidAsync(name, version, parentUuid, isLatest, bom) {
+    try {
+      const token = await this.dtrackClient.uploadBomAndCreateChildProjectAsync(name, version, parentUuid, isLatest, bom);
+      return token;
+    }
+    catch (err) {
+      throw new Error(localize('BOMUploadFailed', Utils.getErrorMessage(err)));
+    }
+  }
+
+  async getOrCreateProjectHierarchy(pathSegments) {
+    console.log(localize('CreatingParentHierarchy', pathSegments.join('/')));
+    let parentUuid = undefined;
+
+    for (const segment of pathSegments) {
+      let uuid;
+      try {
+        uuid = await this.dtrackClient.getProjectUUIDByName(segment);
+      } catch {
+        // Project not found — will create it
+      }
+
+      if (uuid) {
+        console.log(localize('ParentProjectFound', segment, uuid));
+      } else {
+        uuid = await this.dtrackClient.createProjectAsync(segment, undefined, parentUuid);
+        console.log(localize('ParentProjectCreated', segment, uuid));
+      }
+
+      parentUuid = uuid;
+    }
+
+    return parentUuid;
+  }
+
   async waitBomProcessing(token) {
     let processing = true;
     while (processing) {

@@ -235,4 +235,76 @@ describe('DTrackClient', () => {
     await expect(client.updateProject(projId, description, classifier, swidTagId, group, tags))
       .rejects.toEqual({ error, response: error.response });
   });
+
+  describe('createProjectAsync', () => {
+    it('should create project without parent', async () => {
+      // Arrange
+      const projectName = 'test-project';
+      const projectVersion = '1.0.0';
+      const expectedUuid = 'uuid-123';
+      mockAxiosInstance.post.mockResolvedValue({
+        status: 201,
+        data: { uuid: expectedUuid }
+      });
+
+      // Act
+      const result = await client.createProjectAsync(projectName, projectVersion);
+
+      // Assert
+      expect(result).toBe(expectedUuid);
+      expect(mockAxiosInstance.post).toHaveBeenCalledWith('/api/v1/project', {
+        name: projectName,
+        version: projectVersion
+      });
+    });
+
+    it('should create project with parent UUID', async () => {
+      // Arrange
+      const projectName = 'child-project';
+      const projectVersion = '2.0.0';
+      const parentUuid = 'parent-uuid-456';
+      const expectedUuid = 'child-uuid-789';
+      mockAxiosInstance.post.mockResolvedValue({
+        status: 201,
+        data: { uuid: expectedUuid }
+      });
+
+      // Act
+      const result = await client.createProjectAsync(projectName, projectVersion, parentUuid);
+
+      // Assert
+      expect(result).toBe(expectedUuid);
+      expect(mockAxiosInstance.post).toHaveBeenCalledWith('/api/v1/project', {
+        name: projectName,
+        version: projectVersion,
+        parent: { uuid: parentUuid }
+      });
+    });
+
+    it('should not include parent when parentUuid is undefined', async () => {
+      // Arrange
+      mockAxiosInstance.post.mockResolvedValue({
+        status: 201,
+        data: { uuid: 'uuid-123' }
+      });
+
+      // Act
+      await client.createProjectAsync('proj', '1.0', undefined);
+
+      // Assert
+      const postBody = mockAxiosInstance.post.mock.calls[0][1];
+      expect(postBody).not.toHaveProperty('parent');
+    });
+
+    it('should throw on non-201 status', async () => {
+      // Arrange
+      const error = new Error('Conflict');
+      error.response = { status: 409 };
+      mockAxiosInstance.post.mockRejectedValue(error);
+
+      // Act & Assert
+      await expect(client.createProjectAsync('proj', '1.0'))
+        .rejects.toEqual({ error, response: error.response });
+    });
+  });
 });
